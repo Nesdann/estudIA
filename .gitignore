@@ -1,0 +1,33 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Local editor settings
+.vscode/
+
+# Python environments and generated files
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases, uploads, and generated app data
+**/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Local project backups
+*.zip
+
+# Personal/course study files kept at the repository root
+/*.pdf
+/*.jpg
+/*.jpeg
+/parcial1_*.md
+/practica_parcial_*.md

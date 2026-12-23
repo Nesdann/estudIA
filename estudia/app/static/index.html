@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>estudIA</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy:#102a43;
+      --navy-2:#183b56;
+      --blue:#2563eb;
+      --blue-soft:#dbeafe;
+      --ink:#162033;
+      --muted:#667085;
+      --paper:#f3f6fb;
+      --surface:#ffffff;
+      --line:#e3e9f2;
+      --shadow:0 18px 45px rgba(16,42,67,.10);
+    }
+
+    * { box-sizing:border-box; }
+
+    body {
+      margin:0;
+      min-height:100vh;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color:var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(37,99,235,.10), transparent 28rem),
+        var(--paper);
+    }
+
+    header {
+      min-height:112px;
+      display:flex;
+      align-items:center;
+      padding:24px clamp(20px,5vw,72px);
+      color:white;
+      background:linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+      box-shadow:0 8px 28px rgba(16,42,67,.16);
+    }
+
+    .brand { display:flex; align-items:center; gap:14px; }
+
+    .brand-mark {
+      width:48px;
+      height:48px;
+      display:grid;
+      place-items:center;
+      border:1px solid rgba(255,255,255,.22);
+      border-radius:14px;
+      background:rgba(255,255,255,.10);
+      font-size:24px;
+    }
+
+    header h1 { margin:0 0 3px; font-size:28px; letter-spacing:-.6px; }
+    header p { margin:0; color:#d8e5f2; font-size:14px; }
+
+    main {
+      max-width:1180px;
+      margin:0 auto;
+      padding:32px clamp(16px,4vw,32px) 48px;
+      display:grid;
+      grid-template-columns:300px minmax(0,1fr);
+      gap:24px;
+    }
+
+    aside, section {
+      background:var(--surface);
+      border:1px solid rgba(227,233,242,.90);
+      border-radius:18px;
+      box-shadow:var(--shadow);
+    }
+
+    aside { height:max-content; padding:22px; }
+    section { min-height:520px; padding:30px; }
+
+    aside h2, aside h3 {
+      color:var(--navy);
+    }
+
+    aside h2 { margin:0 0 14px; font-size:18px; }
+    aside h3 {
+      margin:22px 0 10px;
+      font-size:13px;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+    }
+
+    label { display:block; color:var(--muted); font-size:13px; font-weight:700; }
+
+    select, input {
+      width:100%;
+      height:44px;
+      padding:0 12px;
+      margin:7px 0 10px;
+      color:var(--ink);
+      background:#fafdff;
+      border:1px solid var(--line);
+      border-radius:10px;
+      outline:none;
+      transition:.18s ease;
+    }
+
+    select:focus, input:focus {
+      border-color:#82aef7;
+      box-shadow:0 0 0 4px rgba(37,99,235,.10);
+    }
+
+    button {
+      min-height:40px;
+      border:0;
+      border-radius:10px;
+      padding:10px 14px;
+      color:white;
+      background:var(--navy);
+      font-weight:750;
+      cursor:pointer;
+      transition:transform .15s ease, background .15s ease, box-shadow .15s ease;
+    }
+
+    button:hover { background:var(--navy-2); transform:translateY(-1px); box-shadow:0 8px 18px rgba(16,42,67,.16); }
+    button:active { transform:translateY(0); }
+
+    #refresh { width:100%; background:var(--blue); }
+    #refresh:hover { background:#1d4ed8; }
+
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .actions button { width:100%; padding-inline:8px; font-size:13px; }
+
+    .actions button:first-child {
+      color:var(--navy);
+      background:#edf3f8;
+      border:1px solid #dae5ef;
+    }
+
+    .actions button:first-child:hover { background:#e4edf5; box-shadow:none; }
+
+    .muted { color:var(--muted); }
+
+    #ranking { max-height:330px; overflow:auto; }
+
+    .rank {
+      position:relative;
+      margin:8px 0;
+      padding:11px 10px 10px 38px;
+      border:1px solid var(--line);
+      border-radius:11px;
+      background:#fafcff;
+      font-size:12px;
+    }
+
+    .rank::before {
+      content:attr(data-rank);
+      position:absolute;
+      left:9px;
+      top:11px;
+      width:20px;
+      height:20px;
+      display:grid;
+      place-items:center;
+      border-radius:50%;
+      color:white;
+      background:var(--navy);
+      font-size:11px;
+      font-weight:800;
+    }
+
+    #output h2 {
+      margin:0 0 22px;
+      color:var(--navy);
+      font-size:26px;
+      letter-spacing:-.5px;
+    }
+
+    #output > p { color:var(--muted); }
+
+    pre {
+      margin:0;
+      padding:20px;
+      border:1px solid var(--line);
+      border-radius:12px;
+      color:#26364a;
+      background:#f8fafc;
+      font-family:inherit;
+      line-height:1.75;
+      white-space:pre-wrap;
+      overflow-wrap:anywhere;
+    }
+
+    .question {
+      margin:14px 0;
+      padding:18px;
+      border:1px solid var(--line);
+      border-left:4px solid var(--navy);
+      border-radius:12px;
+      background:white;
+    }
+
+    .question strong { display:block; margin-bottom:8px; line-height:1.45; }
+    .question .muted { margin-bottom:12px; font-size:12px; }
+
+    details {
+      border-top:1px solid var(--line);
+      padding-top:10px;
+    }
+
+    summary { color:var(--navy); font-weight:800; cursor:pointer; }
+    details p { margin:10px 0 6px; }
+    details small { color:var(--muted); line-height:1.5; }
+
+    .history-summary, .history-mock {
+      margin:6px 6px 0 0;
+      color:var(--navy);
+      background:#edf3f8;
+      border:1px solid #dae5ef;
+    }
+
+    .history-summary:hover, .history-mock:hover { background:#e1ebf4; box-shadow:none; }
+
+    @media(max-width:760px){
+      header { min-height:96px; padding:20px; }
+      .brand-mark { width:42px; height:42px; }
+      main { grid-template-columns:1fr; padding:20px 12px 32px; }
+      aside { position:static; }
+      section { min-height:360px; padding:20px; }
+      #output h2 { font-size:22px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">IA</div>
+    <div>
+      <h1>estudIA</h1>
+      <p>Preparación priorizada para exámenes teóricos</p>
+    </div>
+  </div>
+</header>
+<main>
+  <aside>
+    <h2>Asignatura</h2>
+    <select id="subject" aria-label="Asignatura"></select>
+    <button id="refresh">Actualizar asignaturas</button>
+
+    <h3>Frecuencia y recencia</h3>
+    <div id="ranking" class="muted"><p>Selecciona una asignatura.</p></div>
+
+    <h3>Resumen priorizado</h3>
+    <div class="actions">
+      <button id="summaryLatest">Ver último</button>
+      <button id="summaryGenerate">Generar nuevo</button>
+    </div>
+
+    <h3>Examen simulacro</h3>
+    <label for="count">Número de preguntas</label>
+    <input id="count" type="number" min="1" max="100" value="10">
+    <div class="actions">
+      <button id="mockLatest">Ver último</button>
+      <button id="mockGenerate">Generar otro</button>
+    </div>
+  </aside>
+  <section id="output">
+    <h2>Panel de estudio</h2>
+    <p>Selecciona una asignatura y genera un resumen o simulacro.</p>
+  </section>
+</main>
+<script>
+const subjectSelect=document.querySelector('#subject');
+const output=document.querySelector('#output');
+
+async function api(path,options){
+  const r=await fetch(path,options);
+  const text=await r.text();
+  let data;
+  try{data=JSON.parse(text)}catch{data=text}
+  if(!r.ok)throw new Error(typeof data==='string'?data:(data.detail||'Error'));
+  return data;
+}
+
+function escapeHtml(value){
+  return String(value||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
+
+async function loadRanking(){
+  const box=document.querySelector('#ranking');
+  try{
+    await api(`/subjects/${subjectSelect.value}/questions/frequency/calculate`,{method:'POST'});
+    const rows=await api(`/subjects/${subjectSelect.value}/questions/frequency`);
+    box.innerHTML=rows.length?rows.slice(0,8).map((r,i)=>`<div class="rank" data-rank="${i+1}"><strong>${i+1}. ${escapeHtml(r.canonical_question)}</strong><div>${r.known_frequency} años conocidos · peso ${r.final_weight}</div></div>`).join(''):'<p>No hay preguntas calculadas.</p>';
+  }catch(e){box.innerHTML=`<p>${escapeHtml(e.message)}</p>`}
+}
+
+async function loadSubjects(){
+  const subjects=await api('/subjects');
+  const previous=subjectSelect.value;
+  subjectSelect.innerHTML=subjects.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  if(previous)subjectSelect.value=previous;
+  if(subjects.length){
+    await loadRanking();
+    await loadLatestSummary(false);
+  }
+}
+
+async function loadLatestSummary(showHistory=true){
+  try{
+    const sid=subjectSelect.value;
+    const rows=await api(`/subjects/${sid}/summaries`);
+    if(!rows.length){showTitle('Resumen','<p>Aún no hay resúmenes guardados. Pulsa “Generar nuevo”.</p>');return}
+    const latest=rows[0];
+    const history=showHistory&&rows.length>1?`<h3>Resúmenes guardados</h3>${rows.map(r=>`<button class="history-summary" data-id="${r.id}">${escapeHtml(r.created_at.slice(0,16).replace('T',' '))}</button>`).join(' ')}`:'';
+    showTitle('Último resumen',`<pre>${escapeHtml(latest.content)}</pre>${history}`);
+    document.querySelectorAll('.history-summary').forEach(button=>button.onclick=async()=>{
+      const saved=await api(`/summaries/${button.dataset.id}`);
+      showTitle('Resumen guardado',`<pre>${escapeHtml(saved.content)}</pre>`);
+    });
+  }catch(e){showTitle('Resumen',`<p>${escapeHtml(e.message)}</p>`)}
+}
+
+async function loadLatestMock(showHistory=true){
+  try{
+    const sid=subjectSelect.value;
+    const rows=await api(`/subjects/${sid}/mock-exams`);
+    if(!rows.length){showTitle('Examen simulacro','<p>Aún no hay simulacros guardados. Pulsa “Generar otro”.</p>');return}
+    const latest=rows[0];
+    const history=showHistory&&rows.length>1?`<h3>Simulacros guardados</h3>${rows.map(r=>`<button class="history-mock" data-id="${r.id}">${escapeHtml(r.created_at.slice(0,16).replace('T',' '))}</button>`).join(' ')}`:'';
+    renderMock(latest,history);
+  }catch(e){showTitle('Examen simulacro',`<p>${escapeHtml(e.message)}</p>`)}
+}
+
+function renderMock(mockExam,history=''){
+  const questions=mockExam.questions.map(q=>`<article class="question"><strong>${q.number}. ${escapeHtml(q.question)}</strong><div class="muted">${escapeHtml(q.topic||'General')} · ${escapeHtml(q.type)}</div><details><summary>Ver respuesta</summary><p>${escapeHtml(q.answer)}</p><small>${escapeHtml(q.explanation)}</small></details></article>`).join('');
+  showTitle(mockExam.title,questions+(mockExam.warnings?.length?`<p class="muted">${mockExam.warnings.map(escapeHtml).join('<br>')}</p>`:'')+history);
+  document.querySelectorAll('.history-mock').forEach(button=>button.onclick=async()=>{
+    const saved=await api(`/mock-exams/${button.dataset.id}`);
+    renderMock(saved);
+  });
+}
+
+function showTitle(title,body){output.innerHTML=`<h2>${escapeHtml(title)}</h2>${body}`}
+
+document.querySelector('#summaryGenerate').onclick=async()=>{
+  try{showTitle('Resumen','<p>Generando resumen nuevo…</p>');const r=await api(`/subjects/${subjectSelect.value}/summaries/prioritized`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});showTitle('Resumen nuevo',`<pre>${escapeHtml(r.summary.content)}</pre>`)}catch(e){showTitle('Resumen',`<p>${escapeHtml(e.message)}</p>`)}
+};
+
+document.querySelector('#summaryLatest').onclick=()=>loadLatestSummary(true);
+
+document.querySelector('#mockGenerate').onclick=async()=>{
+  try{showTitle('Examen simulacro','<p>Generando simulacro nuevo…</p>');const r=await api(`/subjects/${subjectSelect.value}/mock-exams`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question_count:Number(document.querySelector('#count').value),question_types:['short_answer','development']})});renderMock(r.mock_exam)}catch(e){showTitle('Examen simulacro',`<p>${escapeHtml(e.message)}</p>`)}
+};
+
+document.querySelector('#mockLatest').onclick=()=>loadLatestMock(true);
+document.querySelector('#refresh').onclick=loadSubjects;
+document.querySelector('#subject').onchange=async()=>{await loadRanking();await loadLatestSummary(false)};
+loadSubjects().catch(e=>showTitle('Error',`<p>${escapeHtml(e.message)}</p>`));
+</script>
+</body>
+</html>

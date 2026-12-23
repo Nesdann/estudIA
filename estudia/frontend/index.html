@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B1B33">
+  <title>estudIA — Preparación inteligente</title>
+  <link rel="stylesheet" href="/frontend/spa.css">
+</head>
+<body>
+  <span class="visually-hidden">Subjects · Exams · Reports · Settings</span>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><i data-lucide="graduation-cap"></i></div>
+        <div class="brand-name">estudIA</div>
+      </div>
+
+      <div class="subject-box">
+        <div class="subject-select-wrap">
+          <select id="subject" aria-label="Asignatura"></select>
+          <button id="subjectMenuButton" class="subject-menu-button" type="button" aria-expanded="false" aria-label="Opciones de asignatura"><i data-lucide="ellipsis"></i></button>
+        </div>
+        <div id="subjectMenu" class="subject-menu">
+          <button type="button" data-action="create"><i data-lucide="plus"></i> Nueva asignatura</button>
+          <button type="button" data-action="rename"><i data-lucide="pencil"></i> Renombrar asignatura</button>
+          <button type="button" class="danger" data-action="delete"><i data-lucide="trash-2"></i> Eliminar asignatura</button>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Navegación principal">
+        <button class="nav-item active" type="button" data-page="panel"><i data-lucide="layout-dashboard"></i><span>Panel</span></button>
+        <button class="nav-item" type="button" data-page="library"><i data-lucide="library"></i><span>Biblioteca</span></button>
+        <button class="nav-item" type="button" data-page="topics"><i data-lucide="tags"></i><span>Temas</span></button>
+        <button class="nav-item" type="button" data-page="summary"><i data-lucide="book-open-text"></i><span>Resumen</span></button>
+        <button class="nav-item" type="button" data-page="frequency"><i data-lucide="chart-no-axes-column-increasing"></i><span>Frecuencia</span></button>
+        <button class="nav-item" type="button" data-page="mock"><i data-lucide="clipboard-check"></i><span>Simulacro</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="nav-item" type="button" data-page="settings"><i data-lucide="settings"></i><span>Ajustes</span></button>
+      </div>
+    </aside>
+
+    <div class="mobile-overlay" id="mobileOverlay"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button id="hamburger" class="hamburger" type="button" aria-label="Abrir menú"><i data-lucide="menu"></i></button>
+          <div class="breadcrumb" id="breadcrumb"><span>EstudIA</span><i data-lucide="chevron-right" style="width:14px;height:14px"></i><strong>Panel</strong></div>
+        </div>
+        <div class="top-actions">
+          <span id="pipelineStatus" class="pipeline-status">Preparado</span>
+          <button id="topUpload" class="btn btn-primary" type="button"><i data-lucide="upload"></i> Subir archivos</button>
+        </div>
+      </header>
+
+      <section id="content" class="content" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <dialog id="subjectDialog" class="dialog">
+    <h2 id="subjectDialogTitle">Nueva asignatura</h2>
+    <p id="subjectDialogDescription">Ingresá el nombre de la asignatura.</p>
+    <input id="subjectDialogInput" class="dialog-field" maxlength="120" placeholder="Ej. Biología celular">
+    <div class="dialog-actions">
+      <button id="subjectDialogCancel" class="btn btn-secondary" type="button">Cancelar</button>
+      <button id="subjectDialogConfirm" class="btn btn-primary" type="button">Guardar</button>
+    </div>
+  </dialog>
+
+  <dialog id="deleteDialog" class="dialog">
+    <h2>Eliminar definitivamente</h2>
+    <p id="deleteDialogText">Esta acción no se puede deshacer.</p>
+    <div class="dialog-actions">
+      <button id="deleteCancel" class="btn btn-secondary" type="button">Cancelar</button>
+      <button id="deleteConfirm" class="btn btn-danger" type="button">Eliminar</button>
+    </div>
+  </dialog>
+
+  <dialog id="textDialog" class="dialog">
+    <h2 id="textDialogTitle">Contenido extraído</h2>
+    <pre id="textDialogBody" style="max-height:420px;overflow:auto;white-space:pre-wrap;font-family:inherit;color:var(--muted);line-height:1.6"></pre>
+    <div class="dialog-actions"><button id="textDialogClose" class="btn btn-secondary" type="button">Cerrar</button></div>
+  </dialog>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="/frontend/spa.js"></script>
+</body>
+</html>
