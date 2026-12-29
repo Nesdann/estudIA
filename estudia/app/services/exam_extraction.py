@@ -1,5 +1,7 @@
 """Structured extraction of exam metadata and individual questions."""
 
+import re
+
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -20,6 +22,27 @@ class ExamExtraction(BaseModel):
     name: str | None = None
     year: int | None = Field(default=None, ge=1900, le=2100)
     questions: list[ExtractedQuestion] = []
+
+
+_SUBPART_MARKER = re.compile(r"(?im)(?:^|\n)[ \t]*(?:\(([a-z])\)|([a-z])[).])[ \t]+")
+
+
+def split_subquestions(text: str) -> list[tuple[str, str, str]]:
+    """Split line-structured a/b/c parts into (label, shared stem, part text)."""
+    markers = list(_SUBPART_MARKER.finditer(text))
+    labels = [(match.group(1) or match.group(2)).lower() for match in markers]
+    if len(markers) < 2 or any(ord(b) != ord(a) + 1 for a, b in zip(labels, labels[1:])):
+        return []
+
+    stem = text[:markers[0].start()].strip()
+    parts = []
+    for index, marker in enumerate(markers):
+        end = markers[index + 1].start() if index + 1 < len(markers) else len(text)
+        part_text = text[marker.end():end].strip()
+        if not part_text:
+            return []
+        parts.append((labels[index], stem, part_text))
+    return parts
 
 
 def get_exam(db: Session, file_id: int) -> Exam | None:
@@ -89,21 +112,31 @@ EXAM TEXT:
         text = item.text.strip()
         if not text:
             continue
-        normalized = text.lower()
-        if normalized in seen:
-            continue
-        seen.add(normalized)
         confidence = item.confidence.lower()
         if confidence not in {"low", "medium", "high"}:
             confidence = "medium"
-        db.add(ExamQuestion(
-            exam_id=exam.id,
-            number=item.number.strip()[:50] if item.number else None,
-            text=text,
-            context=item.context.strip(),
-            status="pending",
-            confidence=confidence,
-        ))
+        parts = split_subquestions(text) or [("", "", text)]
+        for label, stem, part_text in parts:
+            context = " ".join(value for value in (item.context.strip(), stem) if value)
+            normalized = re.sub(r"\W+", " ", f"{context} {part_text}".casefold()).strip()
+            if normalized in seen:
+                continue
+            seen.add(normalized)
+            number = item.number.strip() if item.number else None
+            if label and number:
+                number = re.sub(r"(?<=\d)[a-z]$", "", number, flags=re.IGNORECASE)
+                if not number.casefold().endswith(label):
+                    number = f"{number}{label.upper()}"
+            elif label and not number:
+                number = label.upper()
+            db.add(ExamQuestion(
+                exam_id=exam.id,
+                number=number[:50] if number else None,
+                text=part_text,
+                context=context,
+                status="pending",
+                confidence=confidence,
+            ))
 
     if not result.questions:
         exam.status = "pending"

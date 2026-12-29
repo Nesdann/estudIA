@@ -18,6 +18,14 @@ def _summary_or_404(db: Session, summary_id: int) -> Summary:
     return summary
 
 
+def _summary_out(db: Session, summary: Summary) -> SummaryOut:
+    result = SummaryOut.model_validate(summary).model_dump()
+    result["topic_questions"] = ai_tasks.summary_topic_questions(
+        db, summary.subject_id, summary.topics_included or []
+    )
+    return SummaryOut.model_validate(result)
+
+
 @router.post("/subjects/{subject_id}/summaries", response_model=SummaryResult, status_code=201)
 def create_summary(
     subject_id: int, body: SummaryIn | None = None, db: Session = Depends(get_db)
@@ -28,7 +36,7 @@ def create_summary(
         summary, warnings = ai_tasks.generate_summary(
             db, subject, body.topic_ids if body else None
         )
-    return SummaryResult(summary=summary, warnings=warnings)
+    return SummaryResult(summary=_summary_out(db, summary), warnings=warnings)
 
 
 @router.post("/subjects/{subject_id}/summaries/prioritized", response_model=SummaryResult, status_code=201)
@@ -39,16 +47,17 @@ def create_prioritized_summary(subject_id: int, body: SummaryIn | None = None, d
 @router.get("/subjects/{subject_id}/summaries", response_model=list[SummaryOut])
 def list_summaries(subject_id: int, db: Session = Depends(get_db)):
     subject_or_404(db, subject_id)
-    return db.scalars(
+    summaries = db.scalars(
         select(Summary)
         .where(Summary.subject_id == subject_id)
         .order_by(Summary.created_at.desc(), Summary.id.desc())
     ).all()
+    return [_summary_out(db, summary) for summary in summaries]
 
 
 @router.get("/summaries/{summary_id}", response_model=SummaryOut)
 def get_summary(summary_id: int, db: Session = Depends(get_db)):
-    return _summary_or_404(db, summary_id)
+    return _summary_out(db, _summary_or_404(db, summary_id))
 
 
 @router.delete("/summaries/{summary_id}", status_code=204)
@@ -62,4 +71,4 @@ def delete_summary(summary_id: int, db: Session = Depends(get_db)):
 def list_reports(subject_id: int, db: Session = Depends(get_db)):
     subject_or_404(db, subject_id)
     rows = db.scalars(select(Summary).where(Summary.subject_id == subject_id).order_by(Summary.created_at.desc())).all()
-    return {"reports": [SummaryOut.model_validate(row).model_dump() for row in rows], "Topics analysis": True, "Summary": True, "Mock exam": True}
+    return {"reports": [_summary_out(db, row).model_dump() for row in rows], "Topics analysis": True, "Summary": True, "Mock exam": True}

@@ -200,6 +200,86 @@ def test_exact_duplicate_questions_are_removed_once(client, subject, monkeypatch
     ]
 
 
+def test_combined_lettered_subquestions_are_split_with_shared_context(client, subject, monkeypatch):
+    monkeypatch.setattr(exam_extraction, "get_api_key", lambda db: "fake-key")
+    monkeypatch.setattr(
+        exam_extraction.gemini,
+        "generate_json",
+        lambda key, prompt, cls: cls.model_validate({
+            "name": "Parcial",
+            "year": 2025,
+            "questions": [{
+                "number": "2",
+                "text": "Considere la mitosis.\n(a) Defina la profase.\n(b) Explique la metafase.",
+                "context": "En una célula eucariota",
+                "confidence": "high",
+            }],
+        }),
+    )
+
+    upload_exam(client, subject)
+    questions = client.get(f"/subjects/{subject['id']}/exams").json()[0]["questions"]
+
+    assert [question["number"] for question in questions] == ["2A", "2B"]
+    assert [question["text"] for question in questions] == [
+        "Defina la profase.",
+        "Explique la metafase.",
+    ]
+    assert all("Considere la mitosis." in question["context"] for question in questions)
+    assert all("En una célula eucariota" in question["context"] for question in questions)
+
+
+def test_combined_parts_keep_numbering_when_model_already_returns_suffix(client, subject, monkeypatch):
+    monkeypatch.setattr(exam_extraction, "get_api_key", lambda db: "fake-key")
+    monkeypatch.setattr(
+        exam_extraction.gemini,
+        "generate_json",
+        lambda key, prompt, cls: cls.model_validate({
+            "name": None,
+            "year": 2024,
+            "questions": [{
+                "number": "3A",
+                "text": "(a) Defina la célula.\n(b) Describa el núcleo.",
+                "context": "",
+                "confidence": "high",
+            }],
+        }),
+    )
+
+    upload_exam(client, subject)
+    questions = client.get(f"/subjects/{subject['id']}/exams").json()[0]["questions"]
+    assert [question["number"] for question in questions] == ["3A", "3B"]
+
+
+def test_nonconsecutive_or_single_letter_markers_are_not_split():
+    assert exam_extraction.split_subquestions("(a) One subpart only") == []
+    assert exam_extraction.split_subquestions("(a) First\n(c) Third") == []
+    assert exam_extraction.split_subquestions("Text mentions a) inline only") == []
+
+
+def test_same_question_text_with_different_contexts_is_not_deduplicated(client, subject, monkeypatch):
+    monkeypatch.setattr(exam_extraction, "get_api_key", lambda db: "fake-key")
+    monkeypatch.setattr(
+        exam_extraction.gemini,
+        "generate_json",
+        lambda key, prompt, cls: cls.model_validate({
+            "name": None,
+            "year": 2025,
+            "questions": [
+                {"number": "1", "text": "Explique el proceso.", "context": "Durante la mitosis", "confidence": "high"},
+                {"number": "2", "text": "Explique el proceso.", "context": "Durante la meiosis", "confidence": "high"},
+            ],
+        }),
+    )
+
+    upload_exam(client, subject)
+    questions = client.get(f"/subjects/{subject['id']}/exams").json()[0]["questions"]
+    assert len(questions) == 2
+    assert {question["context"] for question in questions} == {
+        "Durante la mitosis", "Durante la meiosis",
+    }
+
+
 def test_no_questions_marks_extraction_for_review(client, subject, monkeypatch):
     monkeypatch.setattr(exam_extraction, "get_api_key", lambda db: "fake-key")
     monkeypatch.setattr(

@@ -100,6 +100,7 @@ class Topic(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     importance: Mapped[int] = mapped_column(Integer)  # 1 (low) .. 5 (high)
     exam_frequency: Mapped[int] = mapped_column(Integer, default=0)  # old exams where it appears
+    exam_evidence: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     subject: Mapped[Subject] = relationship(back_populates="topics")
@@ -302,6 +303,8 @@ class QuestionOccurrence(Base):
     question_id: Mapped[int] = mapped_column(ForeignKey("exam_question.id", ondelete="CASCADE"))
     exam_id: Mapped[int] = mapped_column(ForeignKey("exam.id", ondelete="CASCADE"))
     year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    evidence_question_ids: Mapped[list] = mapped_column(JSON, default=list)
+    topic_weights: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class QuestionFrequency(Base):
@@ -315,6 +318,8 @@ class QuestionFrequency(Base):
     year_counts: Mapped[list] = mapped_column(JSON, default=list)
     recency_weight: Mapped[float] = mapped_column(Float, default=0.0)
     final_weight: Mapped[float] = mapped_column(Float, default=0.0)
+    score_breakdown: Mapped[dict] = mapped_column(JSON, default=dict)
+    topic_weights: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class MockExam(Base):
@@ -332,3 +337,41 @@ class MockExam(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     subject: Mapped[Subject] = relationship(back_populates="mock_exams")
+    attempts: Mapped[list["MockExamAttempt"]] = relationship(
+        back_populates="mock_exam", cascade="all, delete-orphan"
+    )
+    question_reports: Mapped[list["MockExamQuestionReport"]] = relationship(
+        back_populates="mock_exam", cascade="all, delete-orphan"
+    )
+
+
+class MockExamAttempt(Base):
+    __tablename__ = "mock_exam_attempt"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mock_exam_id: Mapped[int] = mapped_column(ForeignKey("mock_exam.id", ondelete="CASCADE"))
+    answers: Mapped[list] = mapped_column(JSON, default=list)
+    evaluations: Mapped[list] = mapped_column(JSON, default=list)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="submitted")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mock_exam: Mapped[MockExam] = relationship(back_populates="attempts")
+
+
+class MockExamQuestionReport(Base):
+    __tablename__ = "mock_exam_question_report"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mock_exam_id: Mapped[int] = mapped_column(ForeignKey("mock_exam.id", ondelete="CASCADE"))
+    question_number: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    original_answer: Mapped[str] = mapped_column(Text, default="")
+    proposed_answer: Mapped[str] = mapped_column(Text, default="")
+    proposed_explanation: Mapped[str] = mapped_column(Text, default="")
+    verification_status: Mapped[str] = mapped_column(String(24), default="unverified")
+    verification_note: Mapped[str] = mapped_column(Text, default="")
+    source_evidence: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(24), default="reported")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    mock_exam: Mapped[MockExam] = relationship(back_populates="question_reports")

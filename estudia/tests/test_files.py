@@ -31,9 +31,13 @@ def test_markdown_is_processed_without_api_key(client, subject):
 
 def test_pdf_without_api_key_stays_pending(client, subject):
     r = upload(client, subject["id"], [("a.pdf", PDF, "application/pdf")])
-    detail = client.get(f"/files/{r.json()['accepted'][0]['id']}").json()
+    file_id = r.json()["accepted"][0]["id"]
+    detail = client.get(f"/files/{file_id}").json()
     assert detail["status"] == "pending"
     assert "API key" in detail["error"]
+    listed = client.get(f"/subjects/{subject['id']}/files").json()
+    assert listed[0]["id"] == file_id
+    assert listed[0]["error"] == detail["error"]
 
 
 def test_pdf_processed_with_gemini(client, subject, monkeypatch):

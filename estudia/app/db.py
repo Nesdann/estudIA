@@ -46,6 +46,32 @@ def init_db() -> None:
         if "confirmation" not in subject_columns:
             conn.exec_driver_sql("ALTER TABLE subject ADD COLUMN confirmation VARCHAR(255)")
 
+        topic_columns = {
+            row[1] for row in conn.exec_driver_sql("PRAGMA table_info(topic)").fetchall()
+        }
+        if "exam_evidence" not in topic_columns:
+            conn.exec_driver_sql(
+                "ALTER TABLE topic ADD COLUMN exam_evidence JSON NOT NULL DEFAULT '[]'"
+            )
+
+        for table in ("question_occurrence", "question_frequency"):
+            columns = {
+                row[1]
+                for row in conn.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
+            }
+            if "topic_weights" not in columns:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE {table} ADD COLUMN topic_weights JSON NOT NULL DEFAULT '{{}}'"
+                )
+            if table == "question_frequency" and "score_breakdown" not in columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE question_frequency ADD COLUMN score_breakdown JSON NOT NULL DEFAULT '{}'"
+                )
+            if table == "question_occurrence" and "evidence_question_ids" not in columns:
+                conn.exec_driver_sql(
+                    "ALTER TABLE question_occurrence ADD COLUMN evidence_question_ids JSON NOT NULL DEFAULT '[]'"
+                )
+
         try:
             conn.exec_driver_sql(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS piece_fts "

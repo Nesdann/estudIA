@@ -1,6 +1,7 @@
+import math
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .models import FileKind, FileStatus
 
@@ -64,6 +65,54 @@ class ApiKeyStatus(BaseModel):
     source: str | None = None  # "env" or "database"
 
 
+class GeminiModelConfig(BaseModel):
+    model: str
+    fallback_model: str | None = None
+    source: str
+
+
+class GeminiModelConfigIn(BaseModel):
+    model: str = Field(min_length=1, max_length=120)
+    fallback_model: str | None = Field(default=None, max_length=120)
+
+    @field_validator("model")
+    @classmethod
+    def strip_model_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Model ID cannot be blank.")
+        return value
+
+    @field_validator("fallback_model")
+    @classmethod
+    def strip_fallback_model_name(cls, value: str | None) -> str | None:
+        value = value.strip() if value else None
+        return value or None
+
+
+class QuestionScoreWeightsIn(BaseModel):
+    recency_weight: float = Field(ge=0, le=100)
+    frequency_weight: float = Field(ge=0, le=100)
+    coverage_weight: float = Field(ge=0, le=100)
+
+    @model_validator(mode="after")
+    def weights_must_sum_to_100(self):
+        total = self.recency_weight + self.frequency_weight + self.coverage_weight
+        if not math.isclose(total, 100.0, abs_tol=0.001):
+            raise ValueError("Los pesos de recencia, frecuencia y cobertura deben sumar 100.")
+        return self
+
+
+class QuestionScoreWeightsOut(QuestionScoreWeightsIn):
+    source: str
+
+
+class TopicExamEvidenceOut(BaseModel):
+    exam_file_id: int
+    exam_name: str
+    quote: str
+
+
 class TopicOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -72,6 +121,7 @@ class TopicOut(BaseModel):
     description: str
     importance: int
     exam_frequency: int
+    exam_evidence: list[TopicExamEvidenceOut] = Field(default_factory=list)
 
 
 class TopicsResult(BaseModel):
@@ -83,6 +133,14 @@ class SummaryIn(BaseModel):
     topic_ids: list[int] | None = None  # None = all topics
 
 
+class SummaryTopicQuestionOut(BaseModel):
+    exam_name: str
+    year: int | None = None
+    question_number: str | None = None
+    question: str
+    evidence_quote: str
+
+
 class SummaryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -91,6 +149,7 @@ class SummaryOut(BaseModel):
     content: str
     topics_included: list[str]
     created_at: datetime
+    topic_questions: dict[str, list[SummaryTopicQuestionOut]] = Field(default_factory=dict)
 
 
 class SummaryResult(BaseModel):
@@ -319,6 +378,14 @@ class QuestionYearCountOut(BaseModel):
     count: int
 
 
+class QuestionScoreComponentOut(BaseModel):
+    value: float
+    weight: float
+    points: float
+    numerator: float
+    denominator: float
+
+
 class QuestionFrequencyOut(BaseModel):
     canonical_question_id: int
     canonical_question: str
@@ -327,6 +394,18 @@ class QuestionFrequencyOut(BaseModel):
     year_counts: list[QuestionYearCountOut]
     recency_weight: float
     final_weight: float
+    score_breakdown: dict[str, QuestionScoreComponentOut] = Field(default_factory=dict)
+    topic_weights: dict[str, float] = Field(default_factory=dict)
+
+
+class QuestionOccurrenceEvidenceOut(BaseModel):
+    question_id: int
+    number: str | None
+    text: str
+    context: str
+    match_method: str
+    match_score: int
+    match_reason: str
 
 
 class QuestionOccurrenceOut(BaseModel):
@@ -334,6 +413,9 @@ class QuestionOccurrenceOut(BaseModel):
     question_id: int
     exam_id: int
     year: int | None
+    exam_name: str
+    evidence: list[QuestionOccurrenceEvidenceOut] = Field(default_factory=list)
+    topic_weights: dict[str, float] = Field(default_factory=dict)
 
 
 class MockExamQuestionOut(BaseModel):
@@ -341,8 +423,88 @@ class MockExamQuestionOut(BaseModel):
     type: str
     topic: str = ""
     question: str
-    answer: str = ""
+    options: list[str] = Field(default_factory=list)
+
+
+class MockExamSourceEvidenceOut(BaseModel):
+    file_name: str
+    quote: str
+
+
+class MockExamAnswerKeyQuestionOut(BaseModel):
+    number: int
+    question: str
+    user_answer: str
+    answer: str
     explanation: str = ""
+    verification_status: str = "unverified"
+    verification_note: str = ""
+    source_evidence: list[MockExamSourceEvidenceOut] = Field(default_factory=list)
+    answer_reported: bool = False
+
+
+class MockExamAttemptIn(BaseModel):
+    answers: list["MockExamAnswerIn"] = Field(min_length=1, max_length=100)
+
+    @field_validator("answers")
+    @classmethod
+    def validate_answers(cls, answers: list["MockExamAnswerIn"]) -> list["MockExamAnswerIn"]:
+        seen: set[int] = set()
+        for item in answers:
+            if item.number in seen:
+                raise ValueError("Los números de pregunta deben ser únicos y positivos.")
+            seen.add(item.number)
+        return answers
+
+
+class MockExamAnswerIn(BaseModel):
+    number: int = Field(ge=1)
+    response: str = Field(default="", max_length=10_000)
+
+    @field_validator("response")
+    @classmethod
+    def strip_response(cls, value: str) -> str:
+        return value.strip()
+
+
+class MockExamAttemptSubmittedOut(BaseModel):
+    attempt_id: int
+    mock_exam_id: int
+    status: str
+    questions: list[MockExamAnswerKeyQuestionOut]
+
+
+class MockExamEvaluationOut(BaseModel):
+    number: int
+    result: str
+    score: int
+    feedback: str
+    strengths: list[str] = Field(default_factory=list)
+    corrections: list[str] = Field(default_factory=list)
+
+
+class MockExamGradeOut(BaseModel):
+    attempt_id: int
+    status: str
+    score: float
+    evaluations: list[MockExamEvaluationOut]
+
+
+class MockExamQuestionReportIn(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+class MockExamQuestionReportOut(BaseModel):
+    report_id: int
+    question_number: int
+    status: str
+    reason: str
+    original_answer: str
+    proposed_answer: str
+    proposed_explanation: str
+    verification_status: str
+    verification_note: str
+    source_evidence: list[MockExamSourceEvidenceOut] = Field(default_factory=list)
 
 
 class MockExamIn(BaseModel):
@@ -358,8 +520,7 @@ class MockExamOut(BaseModel):
     id: int
     subject_id: int
     title: str
-    content: str
-    questions: list[MockExamQuestionOut] = []
+    questions: list[MockExamQuestionOut] = Field(default_factory=list)
     question_count: int
     question_types: list[str]
     topic_ids: list[int]

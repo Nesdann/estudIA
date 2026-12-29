@@ -5,13 +5,16 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .db import init_db
+from .db import SessionLocal, init_db
 from .routers import answers, bank, concepts, exams, files, mock_exams, question_frequency, question_relations, settings, subjects, summaries, topics
+from .services.gemini import load_model_preferences
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with SessionLocal() as db:
+        load_model_preferences(db)
     yield
 
 

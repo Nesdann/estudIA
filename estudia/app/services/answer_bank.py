@@ -219,5 +219,12 @@ def generate_subject_answers(db: Session, subject_id: int) -> list[KnowledgeAnsw
     questions = db.scalars(select(ExamQuestion).join(ExamQuestion.exam).where(ExamQuestion.exam.has(subject_id=subject_id))).all()
     answers = []
     for question in questions:
+        existing = db.scalars(
+            select(KnowledgeAnswer).where(KnowledgeAnswer.question_id == question.id)
+        ).first()
+        # A later batch run resumes at the first incomplete/failed item and keeps manual work.
+        if existing and (existing.origin == "manual" or existing.error is None):
+            answers.append(existing)
+            continue
         answers.append(generate_answer(db, question))
     return answers

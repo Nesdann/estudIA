@@ -24,6 +24,12 @@ Base URL local: `http://127.0.0.1:8000`
 | `GET` | `/settings/api-key` | Indica si hay clave configurada y muestra una versión enmascarada. |
 | `PUT` | `/settings/api-key` | Valida y guarda una clave Gemini. Body: `{"api_key":"..."}`. |
 | `DELETE` | `/settings/api-key` | Elimina la clave guardada en la base de datos. La variable de entorno sigue teniendo prioridad si está configurada. |
+| `GET` | `/settings/gemini-progress` | Devuelve contadores no sensibles de solicitudes, reintentos y cambios de modelo del proceso actual para el indicador de progreso de la UI. |
+| `GET` | `/settings/question-score` | Devuelve los porcentajes activos para recencia, frecuencia y cobertura y su origen. |
+| `PUT` | `/settings/question-score` | Guarda los pesos del ranking. Body: `{"recency_weight":15,"frequency_weight":75,"coverage_weight":10}`; deben estar entre 0 y 100 y sumar 100. |
+| `DELETE` | `/settings/question-score` | Restaura los pesos predeterminados 75/15/10. |
+
+Los pesos del ranking se guardan localmente y se aplican al próximo recálculo. Se pueden modificar desde Ajustes → Pesos del ranking.
 
 ## Archivos de asignatura
 
@@ -56,8 +62,10 @@ Este flujo pertenece al ranking de temas histórico y no sustituye al banco de p
 
 | Method | Route | Description |
 |---|---|---|
-| `POST` | `/subjects/{subject_id}/topics/analyze` | Analiza materiales y exámenes procesados para detectar temas importantes. |
+| `POST` | `/subjects/{subject_id}/topics/analyze` | Detecta temas importantes y calcula su frecuencia contando archivos de examen distintos con citas textuales verificadas. |
 | `GET` | `/subjects/{subject_id}/topics` | Lista los temas detectados. |
+
+La frecuencia temática no es un número estimado por Gemini: el modelo propone la relación tema → examen con una cita textual; el servidor descarta IDs, temas o citas que no existan y cuenta como máximo una vez cada archivo de examen por tema. La respuesta expone `exam_evidence` para revisar los exámenes y citas que forman el conteo.
 
 ## Resúmenes antiguos
 
@@ -68,9 +76,11 @@ Este flujo pertenece al ranking de temas histórico y no sustituye al banco de p
 | `GET` | `/summaries/{summary_id}` | Devuelve un resumen concreto. |
 | `DELETE` | `/summaries/{summary_id}` | Elimina un resumen. |
 
+Las respuestas de resumen incluyen `topic_questions`, agrupadas por tema. Solo se adjuntan preguntas de exámenes cuyo texto o contexto contiene literalmente una cita de evidencia validada para ese tema; si el análisis guardado no tiene evidencia, la lista correspondiente queda vacía.
+
 ## Extracción de exámenes
 
-La extracción divide los enunciados en preguntas individuales y conserva el contexto común necesario.
+La extracción divide los enunciados en preguntas individuales, separa subapartados con letras cuando puede hacerlo sin ambigüedad y conserva el contexto común necesario.
 
 | Method | Route | Description |
 |---|---|---|
@@ -164,7 +174,7 @@ Estados posibles de clasificación:
 
 | Method | Route | Description |
 |---|---|---|
-| `POST` | `/subjects/{subject_id}/questions/relations/build` | Detecta coincidencias exactas y candidatos locales, y clasifica candidatos dudosos con Gemini. |
+| `POST` | `/subjects/{subject_id}/questions/relations/build` | Detecta coincidencias normalizadas, filtra candidatos por solapamiento textual y reserva Gemini para pares ambiguos. Los pares aproximados no se unen sin confianza alta. |
 | `GET` | `/subjects/{subject_id}/questions/relations` | Lista las relaciones encontradas, ordenadas por puntuación local. |
 | `GET` | `/questions/{question_id}/relations` | Lista todas las relaciones donde participa una pregunta. |
 | `PATCH` | `/question-relations/{relation_id}` | Confirma, rechaza o corrige manualmente una relación y su pregunta canónica. |
@@ -184,17 +194,23 @@ Los métodos posibles son `exact`, `local`, `gemini` y `manual`. La pregunta ori
 |---|---|---|
 | `POST` | `/subjects/{subject_id}/questions/frequency/calculate` | Recalcula frecuencias y pesos a partir de relaciones equivalentes confirmadas y años de los exámenes. |
 | `GET` | `/subjects/{subject_id}/questions/frequency` | Lista preguntas canónicas ordenadas por peso final y frecuencia conocida. |
-| `GET` | `/subjects/{subject_id}/questions/occurrences` | Lista una aparición por examen y grupo canónico, incluyendo año conocido o desconocido. |
+| `GET` | `/subjects/{subject_id}/questions/occurrences` | Lista una aparición por examen y grupo canónico, con texto/contexto de origen, explicación del match y asignación fraccionada a temas clasificados. |
 
 Cada respuesta incluye:
 
-- `known_frequency`: número de años distintos con aparición confirmada.
+- `known_frequency`: cantidad de apariciones confirmadas en exámenes cuyo año se conoce.
 - `unknown_frequency`: apariciones cuyo examen no tiene año.
 - `year_counts`: cantidad de apariciones por año.
-- `recency_weight`: suma de pesos según la antigüedad relativa.
-- `final_weight`: peso final actual, igual a `recency_weight` en esta versión.
+- `recency_weight`: suma de los pesos de decaimiento de las apariciones fechadas.
+- `final_weight`: puntaje normalizado entre 0 y 100.
+- `score_breakdown`: valores normalizados, pesos, puntos y numeradores/denominadores de recencia, frecuencia y cobertura.
+- `topic_weights`: apariciones de la pregunta repartidas entre sus temas clasificados; cada aparición suma una unidad entre todos sus temas.
 
-La recencia usa `RECENCY_WEIGHTS`; el valor predeterminado es `3,2,1,0.5`. Los años conocidos se ordenan de más reciente a más antiguo; los años posteriores reciben los últimos pesos disponibles.
+La página de Frecuencia muestra las fuentes originales de cada aparición y las relaciones pendientes para confirmarlas o descartarlas. Una decisión explícita de que dos preguntas son distintas bloquea su fusión indirecta por una cadena de equivalencias.
+
+En Frecuencia, **Buscar preguntas repetidas** ejecuta el análisis de equivalencias y recalcula el ranking. Las preguntas de texto distinto se agrupan solo si la equivalencia queda confirmada; los casos ambiguos permanecen separados hasta su revisión. La pantalla también indica los pesos activos y permite restaurar 75/15/10.
+
+El puntaje se calcula como `100 × (w_frecuencia × frecuencia + w_recencia × recencia + w_cobertura × cobertura)`. Los pesos predeterminados son 75/15/10, configurables en `/settings/question-score`, y deben sumar 100%. La recencia por aparición usa el año actual como referencia: peso 1.00 para exámenes de este año o del anterior, 0.85 para hace dos años, 0.70 para hace tres, 0.60 para hace cuatro y 0.50 para hace cinco o más. Se cuenta como máximo una aparición por examen. Recencia se normaliza contra la suma de pesos de todos los exámenes fechados; frecuencia es la proporción de todos los exámenes (incluidos los de año desconocido) con la pregunta; cobertura es la proporción de años disponibles en que apareció. Si un denominador es cero, el componente vale cero. Los temas clasificados y la evidencia se muestran como explicación, pero no modifican el puntaje; las preguntas sin clasificar no reciben penalización temática.
 
 ## Convenciones de errores
 
@@ -227,4 +243,9 @@ La recencia usa `RECENCY_WEIGHTS`; el valor predeterminado es `3,2,1,0.5`. Los a
 | `POST` | `/subjects/{subject_id}/mock-exams` | Genera y guarda un examen simulacro basado en material, exámenes y frecuencia. |
 | `GET` | `/subjects/{subject_id}/mock-exams` | Lista los simulacros de una asignatura. |
 | `GET` | `/mock-exams/{mock_exam_id}` | Devuelve un simulacro concreto. |
+| `POST` | `/mock-exams/{mock_exam_id}/attempts` | Envía todas las respuestas del intento y recién entonces devuelve clave esperada y citas verificadas. Body: `{"answers":[{"number":1,"response":"..."}]}`. |
+| `POST` | `/mock-exams/{mock_exam_id}/attempts/{attempt_id}/grade` | Corrige cada respuesta con Gemini, considerando respuesta esperada y evidencia; conserva el resultado del intento. |
+| `POST` | `/mock-exams/{mock_exam_id}/questions/{question_number}/report` | Marca una respuesta esperada como cuestionada y genera una propuesta alternativa basada en material, con citas textuales validadas. Body opcional: `{"reason":"..."}`. |
 | `DELETE` | `/mock-exams/{mock_exam_id}` | Elimina un simulacro. |
+
+La generación y consulta del simulacro no exponen `answer`, `explanation` ni el contenido que contiene la clave. La clave se revela con el envío del intento. Cada respuesta generada se contrasta con fragmentos recuperados del material: solo se muestran como evidencia citas textuales exactas presentes en el archivo. Las claves sin evidencia quedan como `unverified` y la corrección puede marcar la respuesta como no evaluable. Informar una respuesta conserva la original y guarda una propuesta nueva, sin sustituirla automáticamente.

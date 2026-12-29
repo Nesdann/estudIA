@@ -85,6 +85,34 @@ def test_generate_answer_from_evidence(client, subject, monkeypatch):
     assert body["evidence"][0]["piece_id"] == 1
 
 
+def test_answer_batch_retry_skips_items_already_completed(client, subject, monkeypatch):
+    create_exam_and_piece(client, subject, monkeypatch)
+    from app.services.bank_search import PieceHit
+
+    monkeypatch.setattr(answer_bank, "search_pieces", lambda *a, **k: [
+        PieceHit(1, -1, "ATP is produced in mitochondria", "Mitochondria", "Energy", "Mitochondria", "material.md")
+    ])
+    monkeypatch.setattr(answer_bank, "get_api_key", lambda db: "fake-key")
+    calls = 0
+
+    def generate(key, prompt, model_cls):
+        nonlocal calls
+        calls += 1
+        return model_cls.model_validate({
+            "status": "verified",
+            "answer": "ATP is produced in mitochondria.",
+            "concepts": ["ATP"],
+            "evidence": [{"piece_id": 1, "excerpt": "ATP is produced in mitochondria."}],
+            "confidence": "high",
+        })
+
+    monkeypatch.setattr(answer_bank.gemini, "generate_json", generate)
+    for _ in range(2):
+        result = client.post(f"/subjects/{subject['id']}/answers/build")
+        assert result.status_code == 202
+    assert calls == 1
+
+
 def test_answer_missing_without_api_key(client, subject, monkeypatch):
     question = create_exam_and_piece(client, subject, monkeypatch)
     monkeypatch.setattr(answer_bank, "get_api_key", lambda db: None)
