@@ -4,6 +4,10 @@ Study assistant for theoretical exams. Upload study material and optional old ex
 
 **Status:** v0.2 backend. Implementado: UC-01 a UC-10 y UC-12. Incluye resúmenes priorizados, examen simulacro e interfaz web.
 
+## Install on Ubuntu with Docker
+
+For a self-contained local install, follow the repository's [download and launch guide](../DOWNLOAD.md). It builds the app and its PDF support in Docker, keeps the database/uploads in a persistent volume, and includes start, stop, and backup scripts. No Python setup is required on the host.
+
 ## Run it
 
 ```bash

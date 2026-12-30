@@ -50,3 +50,17 @@ html,body{min-height:100%;height:auto}body{font-family:var(--sans);background:va
 @media(max-width:900px){.sidebar{width:252px}.main{margin-left:0}.landing{padding:0 26px}.landing-hero{min-height:auto;grid-template-columns:1fr;gap:54px;padding:68px 0 56px}.hero-copy h1{font-size:clamp(60px,12vw,92px)}.learning-preview{max-width:600px;width:100%;justify-self:center}.landing-foot{padding-bottom:20px}}
 @media(max-width:600px){.landing{padding:0 20px}.landing-header{height:72px}.landing-brand{font-size:19px}.landing-actions{gap:8px}.landing-actions #enterApp{display:none}.landing-actions .btn{font-size:11px;padding:0 10px}.landing-hero{padding:54px 0 42px;gap:44px}.hero-copy h1{font-size:48px;line-height:1.02}.hero-lede{font-size:18px}.learning-preview{padding:22px 16px}.preview-step{grid-template-columns:25px 1fr 18px;gap:10px}.preview-step small{font-size:9px}.preview-focus{margin:0 -8px;padding:9px 8px}.landing-foot{flex-direction:column;gap:4px}.content{padding:24px 16px 44px}.topbar{padding:0 12px}.top-actions{gap:8px}.top-actions .btn{font-size:0;width:40px;padding:0}.top-actions .btn svg{width:17px;height:17px}.app-theme-toggle{width:34px;height:34px}.page-head{flex-direction:column;align-items:flex-start}.page-head>div:last-child{width:100%}.page-head>div:last-child .btn{width:100%}.summary-tools{justify-content:flex-start;overflow-x:auto}.summary-tools select{flex:0 0 165px}.summary-paper{padding:25px 18px}.read-layout{gap:8px}.bank-search{grid-template-columns:1fr}.answer-edit-grid{grid-template-columns:1fr}.frequency-label{flex-direction:column}.library-toolbar{align-items:flex-start;gap:8px;flex-direction:column}.dialog-actions{flex-wrap:wrap}.stepper{padding:14px 0}.mock-question{margin-top:30px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Keep the subject controls contained in the sidebar and let the action menu
+  push navigation down instead of covering it. */
+.sidebar{overflow-y:auto}
+.subject-box,.subject-select-wrap{width:100%;min-width:0}
+.subject-select-wrap select{width:0;min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color-scheme:dark}
+.subject-select-wrap select option{color:#fff;background:#1b3a33}
+.subject-select-wrap select option:checked{color:#fff;background:#315d50}
+.subject-menu{position:static;inset:auto;width:100%;margin-top:6px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.subject-menu.open{display:grid}
+.subject-menu{border-color:#cbd4c8;background:#e5e9df}
+.subject-menu button{color:#253b34}
+.subject-menu button:hover{background:#d4ddd1}
+.subject-menu button.danger{color:#9f4d43}

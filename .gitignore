@@ -24,6 +24,7 @@ __pycache__/
 
 # Local project backups
 *.zip
+/respaldo/
 
 # Personal/course study files kept at the repository root
 /*.pdf
