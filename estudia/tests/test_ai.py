@@ -109,6 +109,35 @@ def test_analyze_only_material_warns_about_missing_exams(client, ai):
     assert any("No old exams" in w for w in body["warnings"])
 
 
+def test_teacher_emphasis_is_saved_and_included_as_priority_hint(client, ai):
+    upload(client, ai["sid"], "m.md", MATERIAL)
+    saved = client.put(
+        f"/subjects/{ai['sid']}/teacher-emphasis",
+        json={"text": "El profesor remarcó mitocondrias y producción de ATP."},
+    )
+
+    assert saved.status_code == 200
+    assert client.get(f"/subjects/{ai['sid']}/teacher-emphasis").json()["text"] == (
+        "El profesor remarcó mitocondrias y producción de ATP."
+    )
+    response = client.post(f"/subjects/{ai['sid']}/topics/analyze")
+
+    assert response.status_code == 200
+    prompt = ai["json"][0]
+    assert "El profesor remarcó mitocondrias y producción de ATP." in prompt
+    assert "not source evidence" in prompt
+    assert all(topic["exam_frequency"] == 0 for topic in response.json()["topics"])
+
+
+def test_teacher_emphasis_can_be_cleared(client, ai):
+    response = client.put(
+        f"/subjects/{ai['sid']}/teacher-emphasis", json={"text": "  "}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["text"] == ""
+
+
 def test_analyze_with_three_exams_has_no_exam_warning(client, ai):
     upload(client, ai["sid"], "m.md", MATERIAL)
     exam_ids = []
@@ -570,10 +599,11 @@ def test_mock_attempt_rejects_missing_answers_and_cross_exam_attempt(client, ai,
 def test_ui_navigation(client):
     r = client.get("/ui")
     assert r.status_code == 200
-    assert b"Subjects" in r.content
-    assert b"Reports" in r.content
-    assert b"Exams" in r.content
-    assert b"Settings" in r.content
+    assert b"Del material" in r.content
+    assert b"Empezar con mi material" in r.content
+    assert b'data-page="bank"' in r.content
+    assert b'data-page="answers"' in r.content
+    assert b"Cambiar tema de color" in r.content
 
 
 def test_subjects_crud(client):

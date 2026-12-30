@@ -128,7 +128,7 @@ def test_settings_ui_loads_current_model_and_score_weight_controls(client):
     script = client.get("/frontend/spa.js?v=20261229-topic-frequency")
 
     assert page.status_code == 200
-    assert b"spa.js?v=20261229-summary-topic-questions" in page.content
+    assert b"spa.js?v=20261230-bank-answers-landing" in page.content
     assert script.status_code == 200
     assert b"Modelo principal" in script.content
     assert b"Modelo alternativo" in script.content

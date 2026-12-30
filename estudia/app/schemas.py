@@ -27,6 +27,19 @@ class SubjectOut(BaseModel):
     confirmation: str | None = None
 
 
+class TeacherEmphasisIn(BaseModel):
+    text: str = Field(default="", max_length=2000)
+
+    @field_validator("text")
+    @classmethod
+    def trim_text(cls, value: str) -> str:
+        return value.strip()
+
+
+class TeacherEmphasisOut(BaseModel):
+    text: str
+
+
 class FileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

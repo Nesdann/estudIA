@@ -1,8 +1,8 @@
 # estudIA
 
-Study assistant for theoretical exams. Upload your study material and old exams, and (next steps) let Gemini extract the important topics, write summaries and generate mock exams.
+Study assistant for theoretical exams. Upload study material and optional old exams to identify topics, generate summaries and create mock exams. On the Topics page, students can also note what the professor emphasized in class; this is an optional priority hint, not proof that a topic will appear on the exam.
 
-**Status:** v0.2 backend. Implementado: UC-01 a UC-10 y UC-12. Incluye resúmenes priorizados, examen simulacro e interfaz web básica.
+**Status:** v0.2 backend. Implementado: UC-01 a UC-10 y UC-12. Incluye resúmenes priorizados, examen simulacro e interfaz web.
 
 ## Run it
 
@@ -22,8 +22,17 @@ Open http://127.0.0.1:8000/docs for the interactive API (Swagger UI).
 2. `POST /subjects` with `{"name": "Anatomy"}`.
 3. `POST /subjects/{id}/files?kind=material` and upload PDF / JPG / MD files (`kind=exam` for old exams).
 4. `GET /files/{id}` to see the status (`pending`, `processed`, `failed`) and the extracted text.
-5. `POST /subjects/{id}/topics/analyze` to get the ranked important topics (UC-05).
-6. `POST /subjects/{id}/summaries` to get a summary by topic (UC-06). Optional body: `{"topic_ids": [1, 2]}`.
+5. Optional: save or retrieve the student's teacher-emphasis note with `PUT /subjects/{id}/teacher-emphasis` (`{"text":"The professor emphasized mitosis"}`) or `GET /subjects/{id}/teacher-emphasis`. Send an empty `text` to clear it. The limit is 2000 characters.
+6. `POST /subjects/{id}/topics/analyze` to get ranked topics (UC-05). Analysis can use the saved student note as an additional priority hint. Exam frequency and citations are calculated only from verified old-exam evidence; without old exams, ranking is an estimate based on the material and any student note.
+7. `POST /subjects/{id}/summaries` to generate a summary from the study material, organized by the analyzed topics (UC-06). Old exams are not required. Optional body: `{"topic_ids": [1, 2]}`.
+
+### Updating results after adding an old exam
+
+Uploading an old exam does not automatically replace the existing topic analysis or previously generated summaries. Wait until the uploaded file is processed, then:
+
+1. Run `POST /subjects/{id}/topics/analyze` again. The new analysis uses the study material, any saved teacher-emphasis note, and the processed old exams. Topic exam frequency increases only when the server can validate an exact citation from an exam; one uploaded exam can contribute at most one count per topic. With fewer than three exams, the ranking may be less representative.
+2. Generate a new summary with `POST /subjects/{id}/summaries` (or use **Resumen → Generar nuevo** in the web app). A new summary uses the updated topic order but is still grounded in the study material. Existing summaries remain available as earlier versions.
+3. Open **Frecuencia y recencia** in the web app to recalculate and view question recurrence. With only one exam, the questions can be listed, but there is not enough history to establish that they repeat across years. Recurrence becomes more informative after uploading exams from multiple years.
 
 ## Test it with the real Gemini API
 
@@ -49,7 +58,7 @@ pytest
 frontend/
   index.html       interfaz gráfica
   styles.css       estilos de la interfaz
-  app.js           lógica de navegación y llamadas a la API
+  spa.js           lógica de navegación y llamadas a la API
 app/
   main.py          FastAPI app
   config.py        environment settings
@@ -63,7 +72,7 @@ app/
     processing.py  background text extraction (UC-04)
     ai_tasks.py    topics (UC-05) and summaries (UC-06)
     api_key.py     API key storage and masking
-tests/             59 tests, Gemini is mocked
+tests/             pruebas backend, Gemini está simulada
 samples/           sample study material and old exams
 scripts/           smoke_test.py (real end-to-end test)
 ```

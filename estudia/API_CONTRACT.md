@@ -64,8 +64,10 @@ Este flujo pertenece al ranking de temas histórico y no sustituye al banco de p
 |---|---|---|
 | `POST` | `/subjects/{subject_id}/topics/analyze` | Detecta temas importantes y calcula su frecuencia contando archivos de examen distintos con citas textuales verificadas. |
 | `GET` | `/subjects/{subject_id}/topics` | Lista los temas detectados. |
+| `GET` | `/subjects/{subject_id}/teacher-emphasis` | Devuelve la indicación opcional del estudiante sobre temas remarcados por el profesor. |
+| `PUT` | `/subjects/{subject_id}/teacher-emphasis` | Guarda o elimina la indicación. Body: `{"text":"El profesor remarcó mitosis"}` (máximo 2000 caracteres; texto vacío para eliminar). |
 
-La frecuencia temática no es un número estimado por Gemini: el modelo propone la relación tema → examen con una cita textual; el servidor descarta IDs, temas o citas que no existan y cuenta como máximo una vez cada archivo de examen por tema. La respuesta expone `exam_evidence` para revisar los exámenes y citas que forman el conteo.
+La indicación del estudiante se usa únicamente como pista adicional al analizar la importancia; no se considera evidencia de examen. La frecuencia temática no es un número estimado por Gemini: el modelo propone la relación tema → examen con una cita textual; el servidor descarta IDs, temas o citas que no existan y cuenta como máximo una vez cada archivo de examen por tema. La respuesta expone `exam_evidence` para revisar los exámenes y citas que forman el conteo.
 
 ## Resúmenes antiguos
 

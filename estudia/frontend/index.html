@@ -5,11 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0B1B33">
   <title>estudIA — Preparación inteligente</title>
-  <link rel="stylesheet" href="/frontend/spa.css?v=20261229-gemini-retry-progress">
+  <link rel="stylesheet" href="/frontend/spa.css?v=20261230-editorial-redesign">
 </head>
 <body>
-  <span class="visually-hidden">Subjects · Exams · Reports · Settings</span>
-  <div class="app">
+  <main id="landing" class="landing" hidden>
+    <header class="landing-header">
+      <a class="landing-brand" href="#inicio" aria-label="estudIA, inicio"><span class="brand-mark"><i data-lucide="book-open-check"></i></span><span>estudIA</span></a>
+      <div class="landing-actions"><button id="landingThemeToggle" class="theme-toggle" type="button" aria-label="Cambiar tema de color">◐</button><button id="enterApp" class="btn btn-primary" type="button">Entrar a estudiar <i data-lucide="arrow-up-right"></i></button></div>
+    </header>
+    <section class="landing-hero" id="inicio">
+      <div class="hero-copy"><p class="eyebrow">UN LUGAR PARA ENTENDER, NO SOLO REPASAR</p><h1>Del material<br>al <em>dominio.</em></h1><p class="hero-lede">Tus apuntes se convierten en temas claros, resúmenes para estudiar y prácticas basadas en tus fuentes.</p><div class="hero-actions"><button class="btn btn-primary btn-large" type="button" data-enter-app>Empezar con mi material <i data-lucide="arrow-right"></i></button><span>Tu espacio de estudio, organizado por materia.</span></div></div>
+      <div class="learning-preview" aria-label="Vista previa del proceso de estudio">
+        <div class="preview-topline"><span>RECORRIDO DE ESTUDIO</span><span>01 — 04</span></div>
+        <div class="preview-step"><span class="preview-number">01</span><div><strong>Material</strong><small>Apuntes y exámenes, juntos o por separado</small></div><i data-lucide="file-text"></i></div>
+        <div class="preview-connector"></div>
+        <div class="preview-step preview-focus"><span class="preview-number">02</span><div><strong>Temas que importan</strong><small>Según tus fuentes y lo que indicó el docente</small></div><span class="preview-priority">PRIORIDAD</span></div>
+        <div class="preview-connector"></div>
+        <div class="preview-step"><span class="preview-number">03</span><div><strong>Resumen con sentido</strong><small>Ordenado para seguir una idea, no una lista</small></div><i data-lucide="align-left"></i></div>
+        <div class="preview-connector"></div>
+        <div class="preview-step"><span class="preview-number">04</span><div><strong>Práctica activa</strong><small>Preguntas apoyadas en el material procesado</small></div><i data-lucide="pencil-line"></i></div>
+        <p class="preview-note">La prioridad orienta el estudio; no predice qué tomará el profesor.</p>
+      </div>
+    </section>
+    <section class="landing-foot"><span>Una materia a la vez.</span><span>Con evidencia visible y progreso propio.</span></section>
+  </main>
+  <span class="visually-hidden">Materias · Biblioteca · Temas · Banco · Resumen · Respuestas · Frecuencia · Simulacro · Ajustes</span>
+  <div class="app" id="appShell" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-mark"><i data-lucide="graduation-cap"></i></div>
@@ -32,7 +53,9 @@
         <button class="nav-item active" type="button" data-page="panel"><i data-lucide="layout-dashboard"></i><span>Panel</span></button>
         <button class="nav-item" type="button" data-page="library"><i data-lucide="library"></i><span>Biblioteca</span></button>
         <button class="nav-item" type="button" data-page="topics"><i data-lucide="tags"></i><span>Temas</span></button>
+        <button class="nav-item" type="button" data-page="bank"><i data-lucide="folders"></i><span>Banco</span></button>
         <button class="nav-item" type="button" data-page="summary"><i data-lucide="book-open-text"></i><span>Resumen</span></button>
+        <button class="nav-item" type="button" data-page="answers"><i data-lucide="message-square-text"></i><span>Respuestas</span></button>
         <button class="nav-item" type="button" data-page="frequency"><i data-lucide="chart-no-axes-column-increasing"></i><span>Frecuencia</span></button>
         <button class="nav-item" type="button" data-page="mock"><i data-lucide="clipboard-check"></i><span>Simulacro</span></button>
       </nav>
@@ -52,6 +75,7 @@
         </div>
         <div class="top-actions">
           <span id="pipelineStatus" class="pipeline-status">Preparado</span>
+          <button id="appThemeToggle" class="theme-toggle app-theme-toggle" type="button" aria-label="Cambiar tema de color">◐</button>
           <button id="topUpload" class="btn btn-primary" type="button"><i data-lucide="upload"></i> Subir archivos</button>
         </div>
       </header>
@@ -88,6 +112,6 @@
 
   <div id="toastWrap" class="toast-wrap"></div>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script src="/frontend/spa.js?v=20261229-summary-topic-questions"></script>
+  <script src="/frontend/spa.js?v=20261230-bank-answers-landing"></script>
 </body>
 </html>

@@ -45,6 +45,8 @@ def init_db() -> None:
         }
         if "confirmation" not in subject_columns:
             conn.exec_driver_sql("ALTER TABLE subject ADD COLUMN confirmation VARCHAR(255)")
+        if "teacher_emphasis" not in subject_columns:
+            conn.exec_driver_sql("ALTER TABLE subject ADD COLUMN teacher_emphasis TEXT")
 
         topic_columns = {
             row[1] for row in conn.exec_driver_sql("PRAGMA table_info(topic)").fetchall()

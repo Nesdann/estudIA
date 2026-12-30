@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Subject
-from ..schemas import SubjectIn, SubjectOut
+from ..schemas import SubjectIn, SubjectOut, TeacherEmphasisIn, TeacherEmphasisOut
 from ..services import storage
 
 router = APIRouter(prefix="/subjects", tags=["subjects"])
@@ -70,6 +70,22 @@ def delete_subject(subject_id: int, db: Session = Depends(get_db)):
 @router.get("/{subject_id}", response_model=SubjectOut)
 def get_subject(subject_id: int, db: Session = Depends(get_db)):
     return _get_or_404(db, subject_id)
+
+
+@router.get("/{subject_id}/teacher-emphasis", response_model=TeacherEmphasisOut)
+def get_teacher_emphasis(subject_id: int, db: Session = Depends(get_db)):
+    subject = _get_or_404(db, subject_id)
+    return {"text": subject.teacher_emphasis or ""}
+
+
+@router.put("/{subject_id}/teacher-emphasis", response_model=TeacherEmphasisOut)
+def save_teacher_emphasis(
+    subject_id: int, body: TeacherEmphasisIn, db: Session = Depends(get_db)
+):
+    subject = _get_or_404(db, subject_id)
+    subject.teacher_emphasis = body.text or None
+    db.commit()
+    return {"text": subject.teacher_emphasis or ""}
 
 
 @router.get("/{subject_id}/menu")
