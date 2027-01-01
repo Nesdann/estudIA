@@ -1,3 +1,7 @@
+from datetime import datetime, timezone
+
+from app.db import engine
+from app.models import GeminiRequestAttempt
 from app.services import gemini
 from app.config import settings
 
@@ -12,7 +16,32 @@ def test_gemini_progress_endpoint_returns_non_sensitive_counters(client):
     response = client.get("/settings/gemini-progress")
 
     assert response.status_code == 200
-    assert set(response.json()) == {"requests", "retries", "fallbacks"}
+    body = response.json()
+    assert set(body) == {
+        "requests", "retries", "fallbacks", "minute_requests", "minute_limit",
+        "daily_requests", "daily_limit", "next_request_at", "daily_reset_at",
+    }
+    assert body["minute_requests"] == 0
+    assert body["minute_limit"] == 4
+    assert body["daily_requests"] == 0
+    assert body["daily_limit"] == 19
+
+
+def test_daily_limit_blocks_key_validation_with_retry_after(client):
+    now = datetime.now(timezone.utc)
+    requested_at_us = int(now.timestamp() * 1_000_000)
+    with engine.begin() as conn:
+        conn.execute(
+            GeminiRequestAttempt.__table__.insert(),
+            [{"requested_at_us": requested_at_us - index} for index in range(19)],
+        )
+
+    response = client.put("/settings/api-key", json={"api_key": "valid-looking-key-123"})
+
+    assert response.status_code == 429
+    assert int(response.headers["retry-after"]) > 0
+    assert "19" in response.json()["detail"]
+    assert client.get("/settings/api-key").json()["configured"] is False
 
 
 def test_save_valid_key_and_mask_it(client, monkeypatch):
@@ -128,7 +157,9 @@ def test_settings_ui_loads_current_model_and_score_weight_controls(client):
     script = client.get("/frontend/spa.js?v=20261229-topic-frequency")
 
     assert page.status_code == 200
-    assert b"spa.js?v=20261230-bank-answers-landing" in page.content
+    assert b"spa.js?v=20261230-i18n-v6" in page.content
+    assert b"i18n.js?v=20261230-i18n-v6" in page.content
+    assert b"data-language-picker" in page.content
     assert script.status_code == 200
     assert b"Modelo principal" in script.content
     assert b"Modelo alternativo" in script.content
@@ -140,3 +171,14 @@ def test_settings_ui_loads_current_model_and_score_weight_controls(client):
     assert b"Restaurar pesos 75/15/10" in script.content
     assert b"reintentos" in script.content
     assert b"geminiProgress" in script.content
+    assert b"Uso y l\xc3\xadmites de Gemini" in script.content
+    assert b"loadGeminiUsage" in script.content
+
+
+def test_language_translation_script_is_served(client):
+    response = client.get("/frontend/i18n.js?v=20261230-i18n-v6")
+
+    assert response.status_code == 200
+    assert b"From study materials" in response.content
+    assert b"localStorage" in response.content
+    assert b"estudia:language-changed" in response.content

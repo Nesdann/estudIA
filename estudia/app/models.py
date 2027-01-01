@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -90,6 +90,16 @@ class Setting(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
+
+
+class GeminiRequestAttempt(Base):
+    """Persistent ledger for every outbound Gemini API attempt (UTC epoch µs)."""
+
+    __tablename__ = "gemini_request_attempt"
+    __table_args__ = (Index("ix_gemini_request_attempt_at_us", "requested_at_us"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    requested_at_us: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class Topic(Base):

@@ -1,8 +1,12 @@
 """Tests the real Gemini module with real google-genai exception classes."""
+from datetime import datetime, timezone
+
 import pytest
 from google.genai import errors
 from pydantic import BaseModel
 
+from app.db import engine
+from app.models import GeminiRequestAttempt
 from app.services import gemini
 
 
@@ -38,7 +42,17 @@ class Resp:
 def no_retry_waits(monkeypatch):
     monkeypatch.setattr(gemini.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(gemini.random, "uniform", lambda low, high: low)
-    monkeypatch.setattr(gemini, "_request_rate_limiter", gemini._RequestRateLimiter())
+    class NoWaitLimiter:
+        def wait_for_slot(self):
+            pass
+
+        def usage(self):
+            return gemini._RequestRateLimiter(engine).usage()
+
+    monkeypatch.setattr(gemini, "_request_rate_limiter", NoWaitLimiter())
+    GeminiRequestAttempt.__table__.create(engine, checkfirst=True)
+    with engine.begin() as conn:
+        conn.execute(GeminiRequestAttempt.__table__.delete())
 
 
 def patch_client(monkeypatch, behaviour):
@@ -52,26 +66,89 @@ def test_sdk_internal_retries_are_disabled(monkeypatch):
     assert seen["http_options"].retry_options.attempts == 1
 
 
-def test_rate_limiter_spaces_requests_to_at_most_four_per_minute(monkeypatch):
+def test_rate_limiter_spaces_requests_to_at_most_four_per_minute(monkeypatch, client):
     now = [0.0]
-    monkeypatch.setattr(gemini.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(gemini.time, "time", lambda: now[0])
 
     def advance_clock(seconds):
         now[0] += seconds
 
     monkeypatch.setattr(gemini.time, "sleep", advance_clock)
-    limiter = gemini._RequestRateLimiter()
+    limiter = gemini._RequestRateLimiter(engine, clock=lambda: now[0])
     request_starts = []
 
     for _ in range(9):
         limiter.wait_for_slot()
         request_starts.append(now[0])
 
-    assert request_starts == pytest.approx([index * (60.1 / 4) for index in range(9)])
     assert all(
-        request_starts[index + 4] - request_starts[index] > 60
-        for index in range(len(request_starts) - 4)
+        later - earlier >= gemini.MIN_SECONDS_BETWEEN_REQUESTS - 0.00001
+        for earlier, later in zip(request_starts, request_starts[1:])
     )
+    assert all(
+        sum(current - 60 < start <= current for start in request_starts) <= gemini.MAX_REQUESTS_PER_MINUTE
+        for current in request_starts
+    )
+
+
+def test_daily_request_limit_is_a_hard_cap_and_survives_limiter_recreation(monkeypatch, client):
+    now = [datetime(2026, 12, 30, 12, tzinfo=timezone.utc).timestamp()]
+    monkeypatch.setattr(gemini.time, "time", lambda: now[0])
+    monkeypatch.setattr(gemini.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    limiter = gemini._RequestRateLimiter(engine, clock=lambda: now[0])
+
+    for _ in range(gemini.MAX_REQUESTS_PER_UTC_DAY):
+        limiter.wait_for_slot()
+
+    restarted_limiter = gemini._RequestRateLimiter(engine, clock=lambda: now[0])
+    with pytest.raises(gemini.GeminiLimitError) as exc:
+        restarted_limiter.wait_for_slot()
+
+    assert exc.value.limit == "daily"
+    usage = restarted_limiter.usage()
+    assert usage["daily_requests"] == gemini.MAX_REQUESTS_PER_UTC_DAY
+    assert usage["daily_limit"] == gemini.MAX_REQUESTS_PER_UTC_DAY
+    assert usage["minute_requests"] <= gemini.MAX_REQUESTS_PER_MINUTE
+
+
+def test_daily_limit_prevents_the_gemini_sdk_call(monkeypatch, client):
+    now = datetime.now(timezone.utc).timestamp()
+    now_us = int(now * 1_000_000)
+    with engine.begin() as conn:
+        conn.execute(
+            GeminiRequestAttempt.__table__.insert(),
+            [{"requested_at_us": now_us - index} for index in range(gemini.MAX_REQUESTS_PER_UTC_DAY)],
+        )
+
+    monkeypatch.setattr(gemini, "_request_rate_limiter", gemini._RequestRateLimiter(engine))
+    calls = []
+    patch_client(monkeypatch, lambda kwargs: calls.append(kwargs) or Resp("should not happen"))
+    with pytest.raises(gemini.GeminiLimitError):
+        gemini.generate_text("key", "prompt")
+
+    assert calls == []
+
+
+def test_daily_cap_resets_at_utc_midnight_but_keeps_rolling_minute_limit(monkeypatch, client):
+    midnight = datetime(2026, 12, 31, tzinfo=timezone.utc)
+    now = [midnight.timestamp()]
+    monkeypatch.setattr(gemini.time, "time", lambda: now[0])
+    monkeypatch.setattr(gemini.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    limiter = gemini._RequestRateLimiter(engine, clock=lambda: now[0])
+    previous_day = datetime(2026, 12, 30, 23, 0, tzinfo=timezone.utc).timestamp()
+    attempts = [int((previous_day + index * 60) * 1_000_000) for index in range(15)]
+    last_minute = datetime(2026, 12, 30, 23, 59, 4, tzinfo=timezone.utc).timestamp()
+    attempts.extend(int((last_minute + index * gemini.MIN_SECONDS_BETWEEN_REQUESTS) * 1_000_000) for index in range(4))
+    with engine.begin() as conn:
+        conn.execute(
+            GeminiRequestAttempt.__table__.insert(),
+            [{"requested_at_us": attempted_at} for attempted_at in attempts],
+        )
+
+    limiter.wait_for_slot()
+
+    assert limiter.usage()["daily_requests"] == 1
+    assert limiter.usage()["minute_requests"] <= gemini.MAX_REQUESTS_PER_MINUTE
 
 
 def test_key_validation_and_generation_both_take_rate_limiter_slots(monkeypatch):
@@ -125,7 +202,7 @@ def test_retry_after_seconds_are_respected(monkeypatch):
     before = gemini.get_runtime_stats()
     delays = []
     now = [0.0]
-    monkeypatch.setattr(gemini.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(gemini.time, "time", lambda: now[0])
 
     def advance_clock(seconds):
         delays.append(seconds)

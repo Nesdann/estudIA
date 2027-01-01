@@ -11,7 +11,7 @@
   <main id="landing" class="landing" hidden>
     <header class="landing-header">
       <a class="landing-brand" href="#inicio" aria-label="estudIA, inicio"><span class="brand-mark"><i data-lucide="book-open-check"></i></span><span>estudIA</span></a>
-      <div class="landing-actions"><button id="landingThemeToggle" class="theme-toggle" type="button" aria-label="Cambiar tema de color">◐</button><button id="enterApp" class="btn btn-primary" type="button">Entrar a estudiar <i data-lucide="arrow-up-right"></i></button></div>
+      <div class="landing-actions"><label class="language-picker"><span class="visually-hidden">Idioma</span><select data-language-picker aria-label="Cambiar idioma"><option value="es">Español</option><option value="en">English</option></select></label><button id="landingThemeToggle" class="theme-toggle" type="button" aria-label="Cambiar tema de color">◐</button><button id="enterApp" class="btn btn-primary" type="button">Entrar a estudiar <i data-lucide="arrow-up-right"></i></button></div>
     </header>
     <section class="landing-hero" id="inicio">
       <div class="hero-copy"><p class="eyebrow">UN LUGAR PARA ENTENDER, NO SOLO REPASAR</p><h1>Del material<br>al <em>dominio.</em></h1><p class="hero-lede">Tus apuntes se convierten en temas claros, resúmenes para estudiar y prácticas basadas en tus fuentes.</p><div class="hero-actions"><button class="btn btn-primary btn-large" type="button" data-enter-app>Empezar con mi material <i data-lucide="arrow-right"></i></button><span>Tu espacio de estudio, organizado por materia.</span></div></div>
@@ -75,6 +75,7 @@
         </div>
         <div class="top-actions">
           <span id="pipelineStatus" class="pipeline-status">Preparado</span>
+          <label class="language-picker"><span class="visually-hidden">Idioma</span><select data-language-picker aria-label="Cambiar idioma"><option value="es">Español</option><option value="en">English</option></select></label>
           <button id="appThemeToggle" class="theme-toggle app-theme-toggle" type="button" aria-label="Cambiar tema de color">◐</button>
           <button id="topUpload" class="btn btn-primary" type="button"><i data-lucide="upload"></i> Subir archivos</button>
         </div>
@@ -112,6 +113,7 @@
 
   <div id="toastWrap" class="toast-wrap"></div>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script src="/frontend/spa.js?v=20261230-bank-answers-landing"></script>
+  <script src="/frontend/i18n.js?v=20261230-i18n-v6"></script>
+  <script src="/frontend/spa.js?v=20261230-i18n-v6"></script>
 </body>
 </html>

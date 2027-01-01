@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
+from datetime import datetime, timezone
+import math
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -24,7 +26,7 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 @router.get("/gemini-progress")
 def get_gemini_progress():
-    """Expose process-local Gemini call counters for live UI progress."""
+    """Expose persistent usage and runtime counters without revealing the API key."""
     return gemini.get_runtime_stats()
 
 
@@ -44,6 +46,9 @@ def get_status(db: Session = Depends(get_db)):
 def set_api_key(body: ApiKeyIn, db: Session = Depends(get_db)):
     try:
         gemini.validate_key(body.api_key)  # UC-01: validate before saving
+    except gemini.GeminiLimitError as e:
+        retry_after = max(1, math.ceil((e.retry_at - datetime.now(timezone.utc)).total_seconds()))
+        raise HTTPException(429, str(e), headers={"Retry-After": str(retry_after)})
     except gemini.GeminiError as e:
         raise HTTPException(400 if not e.retryable else 503, str(e))
     keys.save_api_key(db, body.api_key)

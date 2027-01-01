@@ -64,3 +64,6 @@ html,body{min-height:100%;height:auto}body{font-family:var(--sans);background:va
 .subject-menu button{color:#253b34}
 .subject-menu button:hover{background:#d4ddd1}
 .subject-menu button.danger{color:#9f4d43}
+.language-picker{display:inline-flex;align-items:center}
+.language-picker select{height:34px;max-width:112px;border:1px solid var(--line);border-radius:3px;padding:0 7px;background:var(--card);color:var(--ink);font-size:12px}
+.landing .language-picker select{height:36px}

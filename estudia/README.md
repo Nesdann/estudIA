@@ -8,6 +8,10 @@ Study assistant for theoretical exams. Upload study material and optional old ex
 
 For a self-contained local install, follow the repository's [download and launch guide](../DOWNLOAD.md). It builds the app and its PDF support in Docker, keeps the database/uploads in a persistent volume, and includes start, stop, and backup scripts. No Python setup is required on the host.
 
+## Gemini request safety
+
+All Gemini SDK calls pass through a persistent SQLite quota gate: at most **4 outbound attempts in any rolling 60 seconds** and **19 per UTC calendar day**. Failed requests, retries, fallback-model calls, and API-key validation attempts count toward the same app-wide limits. The Settings page shows current usage; the daily limit returns at 00:00 UTC. This protects calls made by this app using its configured database; it cannot account for requests made elsewhere with the same Gemini key or replace the quota limits Google applies to the key/project.
+
 ## Run it
 
 ```bash

@@ -4,7 +4,7 @@ import logging
 import random
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from threading import Lock
 from typing import Callable, TypeVar
@@ -12,15 +12,21 @@ from typing import Callable, TypeVar
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import delete, func, select
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..models import Setting
+from ..db import engine
+from ..models import GeminiRequestAttempt, Setting
 
 RETRYABLE_CODES = {429, 500, 502, 503, 504}
 TIMEOUT_MS = 120_000
 MAX_REQUESTS_PER_MINUTE = 4
-MIN_SECONDS_BETWEEN_REQUESTS = 60.1 / MAX_REQUESTS_PER_MINUTE
+MAX_REQUESTS_PER_UTC_DAY = 19
+MIN_SECONDS_BETWEEN_REQUESTS = 15.1
+ROLLING_MINUTE_US = 60_000_000
+DAY_US = 86_400_000_000
 
 EXTRACT_PROMPT = (
     "Transcribe ALL the text of this document faithfully. "
@@ -38,21 +44,112 @@ FALLBACK_MODEL_SETTING = "gemini_fallback_model"
 
 
 class _RequestRateLimiter:
-    """Space all outbound Gemini requests so no rolling minute exceeds the cap."""
+    """Persist and serialize outbound attempts, including retries, across restarts."""
 
-    def __init__(self) -> None:
+    def __init__(self, db_engine: Engine | None = None, clock: Callable[[], float] | None = None) -> None:
         self._lock = Lock()
-        self._next_request_at = 0.0
+        self._engine = db_engine or engine
+        self._clock = clock or (lambda: time.time())
+
+    def _now_us(self) -> int:
+        return int(self._clock() * 1_000_000)
+
+    @staticmethod
+    def _day_bounds(now_us: int) -> tuple[int, int]:
+        now = datetime.fromtimestamp(now_us / 1_000_000, timezone.utc)
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = int(midnight.timestamp() * 1_000_000)
+        return start, start + DAY_US
+
+    def usage(self) -> dict[str, int | str]:
+        now_us = self._now_us()
+        day_start_us, next_midnight_us = self._day_bounds(now_us)
+        with self._engine.connect() as conn:
+            minute_count = conn.execute(
+                select(func.count()).select_from(GeminiRequestAttempt).where(
+                    GeminiRequestAttempt.requested_at_us > now_us - ROLLING_MINUTE_US
+                )
+            ).scalar_one()
+            day_count = conn.execute(
+                select(func.count()).select_from(GeminiRequestAttempt).where(
+                    GeminiRequestAttempt.requested_at_us >= day_start_us
+                )
+            ).scalar_one()
+            last_us = conn.execute(
+                select(func.max(GeminiRequestAttempt.requested_at_us))
+            ).scalar_one()
+
+        next_allowed_us = now_us
+        if last_us is not None:
+            next_allowed_us = max(next_allowed_us, last_us + int(MIN_SECONDS_BETWEEN_REQUESTS * 1_000_000))
+        if day_count >= MAX_REQUESTS_PER_UTC_DAY:
+            next_allowed_us = max(next_allowed_us, next_midnight_us)
+
+        return {
+            "minute_requests": minute_count,
+            "minute_limit": MAX_REQUESTS_PER_MINUTE,
+            "daily_requests": day_count,
+            "daily_limit": MAX_REQUESTS_PER_UTC_DAY,
+            "next_request_at": datetime.fromtimestamp(next_allowed_us / 1_000_000, timezone.utc).isoformat(),
+            "daily_reset_at": datetime.fromtimestamp(next_midnight_us / 1_000_000, timezone.utc).isoformat(),
+        }
 
     def wait_for_slot(self) -> None:
-        # Keep the lock while waiting so concurrent tasks cannot reserve the same slot.
+        # BEGIN IMMEDIATE serializes check-and-reserve even if multiple app processes
+        # point at the same SQLite database. Never hold a DB transaction while waiting.
         with self._lock:
-            now = time.monotonic()
-            delay = max(0.0, self._next_request_at - now)
-            if delay:
+            while True:
+                now_us = self._now_us()
+                day_start_us, next_midnight_us = self._day_bounds(now_us)
+                delay = 0.0
+                with self._engine.connect() as conn:
+                    conn.exec_driver_sql("BEGIN IMMEDIATE")
+                    conn.execute(
+                        delete(GeminiRequestAttempt).where(
+                            GeminiRequestAttempt.requested_at_us < now_us - 2 * DAY_US
+                        )
+                    )
+                    day_count = conn.execute(
+                        select(func.count()).select_from(GeminiRequestAttempt).where(
+                            GeminiRequestAttempt.requested_at_us >= day_start_us
+                        )
+                    ).scalar_one()
+                    if day_count >= MAX_REQUESTS_PER_UTC_DAY:
+                        conn.rollback()
+                        reset_at = datetime.fromtimestamp(next_midnight_us / 1_000_000, timezone.utc)
+                        raise GeminiLimitError(
+                            f"La app alcanzó el máximo de {MAX_REQUESTS_PER_UTC_DAY} solicitudes Gemini de hoy (UTC). "
+                            f"Se habilitarán de nuevo a las {reset_at:%H:%M} UTC.",
+                            retry_at=reset_at,
+                            limit="daily",
+                        )
+
+                    recent = conn.execute(
+                        select(GeminiRequestAttempt.requested_at_us)
+                        .where(GeminiRequestAttempt.requested_at_us > now_us - ROLLING_MINUTE_US)
+                        .order_by(GeminiRequestAttempt.requested_at_us)
+                    ).scalars().all()
+                    last_us = conn.execute(
+                        select(func.max(GeminiRequestAttempt.requested_at_us))
+                    ).scalar_one()
+                    if len(recent) >= MAX_REQUESTS_PER_MINUTE:
+                        delay = max(delay, (recent[0] + ROLLING_MINUTE_US + 1 - now_us) / 1_000_000)
+                    if last_us is not None:
+                        delay = max(
+                            delay,
+                            (last_us + int(MIN_SECONDS_BETWEEN_REQUESTS * 1_000_000) - now_us) / 1_000_000,
+                        )
+
+                    if delay <= 0:
+                        conn.execute(
+                            GeminiRequestAttempt.__table__.insert().values(requested_at_us=now_us)
+                        )
+                        conn.commit()
+                        return
+                    conn.rollback()
+
                 log.info("Gemini rate limit: waiting %.1fs before the next request", delay)
-                time.sleep(delay)
-            self._next_request_at = time.monotonic() + MIN_SECONDS_BETWEEN_REQUESTS
+                time.sleep(max(delay, 0.01))
 
 
 _request_rate_limiter = _RequestRateLimiter()
@@ -60,10 +157,12 @@ _runtime_stats_lock = Lock()
 _runtime_stats = {"requests": 0, "retries": 0, "fallbacks": 0}
 
 
-def get_runtime_stats() -> dict[str, int]:
-    """Return non-sensitive process-local Gemini request counters for the UI."""
+def get_runtime_stats() -> dict[str, int | str]:
+    """Return process counters and persistent usage against the hard app limits."""
     with _runtime_stats_lock:
-        return _runtime_stats.copy()
+        stats = _runtime_stats.copy()
+    stats.update(_request_rate_limiter.usage())
+    return stats
 
 
 def _record_runtime_event(event: str) -> None:
@@ -116,6 +215,15 @@ class GeminiError(Exception):
         self.retryable = retryable
         self.status_code = status_code
         self.retry_after_seconds = retry_after_seconds
+
+
+class GeminiLimitError(GeminiError):
+    """The app's own daily cap is full; this is not a Google API-key failure."""
+
+    def __init__(self, message: str, *, retry_at: datetime, limit: str) -> None:
+        super().__init__(message, retryable=False)
+        self.retry_at = retry_at
+        self.limit = limit
 
 
 def _client(api_key: str) -> genai.Client:
@@ -192,6 +300,8 @@ def _with_retries(api_key: str, operation: Callable[[], R], label: str) -> R:
     for attempt in range(settings.gemini_max_attempts):
         try:
             return operation()
+        except GeminiLimitError:
+            raise
         except Exception as exc:  # noqa: BLE001 - normalize SDK and network errors
             error = _translate(exc, api_key)
             if not error.retryable or attempt + 1 >= settings.gemini_max_attempts:
